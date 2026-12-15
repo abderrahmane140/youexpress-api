@@ -8,5 +8,5 @@ class Zone(Base):
     __tablename__ = "zones"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nom: Mapped[str] = mapped_column(String(100))
-    code_postal: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(100))
+    postal_code: Mapped[str] = mapped_column(String(10))
