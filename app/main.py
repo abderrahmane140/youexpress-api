@@ -4,8 +4,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.exceptions import register_exception_handlers
+from app.core.utils import setup_logging
+from app.modules.zones.router import router as zones_router
+
+setup_logging()
 
 app = FastAPI(title=settings.APP_NAME, debug=settings.DEBUG)
+
+register_exception_handlers(app)
+
+app.include_router(zones_router)
 
 
 @app.get("/health")
