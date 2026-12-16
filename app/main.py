@@ -7,6 +7,9 @@ from app.core.database import get_db
 from app.core.exceptions import register_exception_handlers
 from app.core.utils import setup_logging
 from app.modules.zones.router import router as zones_router
+from app.modules.senders.router import router as senders_router
+from app.modules.recipients.router import router as recipients_router
+from app.modules.couriers.router import router as couriers_router
 
 setup_logging()
 
@@ -15,6 +18,10 @@ app = FastAPI(title=settings.APP_NAME, debug=settings.DEBUG)
 register_exception_handlers(app)
 
 app.include_router(zones_router)
+
+app.include_router(senders_router)
+app.include_router(recipients_router)
+app.include_router(couriers_router)
 
 
 @app.get("/health")
