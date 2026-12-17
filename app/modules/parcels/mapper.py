@@ -1,6 +1,6 @@
 from app.core.utils import Page
-from app.modules.parcels.models import Parcel
-from app.modules.parcels.schemas import ParcelRead
+from app.modules.parcels.models import Parcel, StatusHistory
+from app.modules.parcels.schemas import ParcelRead, StatusHistoryRead
 
 
 def to_parcel_read(parcel: Parcel) -> ParcelRead:
@@ -25,4 +25,15 @@ def to_parcel_page(
         total=total,
         page=page,
         size=size,
+    )
+
+
+def to_history_read(entry: StatusHistory) -> StatusHistoryRead:
+    return StatusHistoryRead(
+        id=entry.id,
+        parcel_id=entry.parcel_id,
+        old_status=entry.old_status,
+        new_status=entry.new_status,
+        timestamp=entry.timestamp,
+        courier_id=entry.courier_id,
     )

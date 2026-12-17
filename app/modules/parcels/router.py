@@ -4,14 +4,16 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.utils import Page, PaginationParams
 from app.modules.couriers.repository import CourierRepository
-from app.modules.parcels.mapper import to_parcel_page, to_parcel_read
+from app.modules.parcels.mapper import to_history_read, to_parcel_page, to_parcel_read
 from app.modules.parcels.repository import ParcelRepository
 from app.modules.parcels.schemas import (
     ParcelAssign,
     ParcelCreate,
     ParcelFilters,
     ParcelRead,
+    ParcelStatusUpdate,
     ParcelUpdate,
+    StatusHistoryRead,
 )
 from app.modules.parcels.service import ParcelService
 from app.modules.recipients.repository import RecipientRepository
@@ -64,6 +66,19 @@ def assign_courier(
 ):
     return to_parcel_read(service.assign_courier(parcel_id, data))
 
+
+@router.patch("/{parcel_id}/status", response_model=ParcelRead)
+def change_status(
+    parcel_id: int,
+    data: ParcelStatusUpdate,
+    service: ParcelService = Depends(get_parcel_service),
+):
+    return to_parcel_read(service.change_status(parcel_id, data))
+
+
+@router.get("/{parcel_id}/history", response_model=list[StatusHistoryRead])
+def get_history(parcel_id: int, service: ParcelService = Depends(get_parcel_service)):
+    return [to_history_read(h) for h in service.get_history(parcel_id)]
 
 @router.delete("/{parcel_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_parcel(parcel_id: int, service: ParcelService = Depends(get_parcel_service)):

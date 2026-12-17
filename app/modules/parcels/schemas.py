@@ -1,5 +1,6 @@
 from fastapi import Query
 from pydantic import BaseModel, Field
+from datetime import datetime
 
 from app.modules.parcels.models import ParcelStatus
 
@@ -51,3 +52,15 @@ class ParcelFilters:
         self.zone_id = zone_id
         self.city = city
         self.courier_id = courier_id
+
+class ParcelStatusUpdate(BaseModel):
+    status: ParcelStatus
+
+
+class StatusHistoryRead(BaseModel):
+    id: int
+    parcel_id: int
+    old_status: str | None
+    new_status: str
+    timestamp: datetime
+    courier_id: int | None

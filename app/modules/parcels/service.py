@@ -5,9 +5,15 @@ from sqlalchemy.exc import IntegrityError
 from app.core.exceptions import BusinessRuleException, ConflictException, NotFoundException
 from app.core.utils import PaginationParams
 from app.modules.couriers.repository import CourierRepository
-from app.modules.parcels.models import Parcel, ParcelStatus
+from app.modules.parcels.models import Parcel, ParcelStatus, StatusHistory
 from app.modules.parcels.repository import ParcelRepository
-from app.modules.parcels.schemas import ParcelAssign, ParcelCreate, ParcelFilters, ParcelUpdate
+from app.modules.parcels.schemas import (
+    ParcelAssign,
+    ParcelCreate,
+    ParcelFilters,
+    ParcelStatusUpdate,
+    ParcelUpdate,
+)
 from app.modules.recipients.repository import RecipientRepository
 from app.modules.senders.repository import SenderRepository
 from app.modules.zones.repository import ZoneRepository
@@ -15,7 +21,13 @@ from app.modules.zones.repository import ZoneRepository
 logger = logging.getLogger(__name__)
 
 ALLOWED_SORT_FIELDS = {"id", "weight", "status", "destination_city", "zone_id", "courier_id"}
-
+# current status -> the only status allowed next
+NEXT_STATUS = {
+    ParcelStatus.CREATED.value: ParcelStatus.COLLECTED.value,
+    ParcelStatus.COLLECTED.value: ParcelStatus.IN_STOCK.value,
+    ParcelStatus.IN_STOCK.value: ParcelStatus.IN_TRANSIT.value,
+    ParcelStatus.IN_TRANSIT.value: ParcelStatus.DELIVERED.value,
+}
 
 class ParcelService:
     def __init__(
@@ -69,7 +81,12 @@ class ParcelService:
         self._check_recipient(data.recipient_id)
         self._check_zone(data.zone_id)
 
-        parcel = self.repo.create(data.model_dump())
+        history = {
+            "old_status": None,
+            "new_status": ParcelStatus.CREATED.value,
+            "courier_id": None,
+        }
+        parcel = self.repo.create(data.model_dump(), history)
         logger.info("Parcel created: id=%s zone=%s", parcel.id, parcel.zone_id)
         return parcel
 
@@ -105,6 +122,35 @@ class ParcelService:
         logger.info("Parcel %s assigned to courier %s", parcel.id, courier.id)
         return parcel
 
+    def change_status(self, parcel_id: int, data: ParcelStatusUpdate) -> Parcel:
+        parcel = self.get_parcel(parcel_id)
+        new_status = data.status.value
+
+        expected = NEXT_STATUS.get(parcel.status)
+        if expected is None:
+            raise BusinessRuleException("A delivered parcel cannot change status")
+        if new_status != expected:
+            raise BusinessRuleException(
+                f"Cannot go from '{parcel.status}' to '{new_status}'. "
+                f"The next allowed status is '{expected}'"
+            )
+        if parcel.courier_id is None:
+            raise BusinessRuleException("Assign a courier before changing the status")
+
+        history = {
+            "old_status": parcel.status,
+            "new_status": new_status,
+            "courier_id": parcel.courier_id,
+        }
+        old_status = parcel.status
+        parcel = self.repo.change_status(parcel, new_status, history)
+        logger.info("Parcel %s status: %s -> %s", parcel.id, old_status, new_status)
+        return parcel
+
+    def get_history(self, parcel_id: int) -> list[StatusHistory]:
+        self.get_parcel(parcel_id)  # raises 404 if the parcel doesn't exist
+        return self.repo.get_history(parcel_id)
+    
     def delete_parcel(self, parcel_id: int) -> None:
         parcel = self.get_parcel(parcel_id)
         try:

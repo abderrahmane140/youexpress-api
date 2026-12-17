@@ -1,9 +1,8 @@
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.modules.parcels.models import Parcel
+from app.modules.parcels.models import Parcel, StatusHistory
 from app.modules.parcels.schemas import ParcelFilters
-
 
 class ParcelRepository:
     def __init__(self, db: Session):
@@ -47,10 +46,12 @@ class ParcelRepository:
         )
         return list(self.db.scalars(query).all()), total
 
-    def create(self, data: dict) -> Parcel:
+    def create(self, data: dict, history: dict) -> Parcel:
         parcel = Parcel(**data)
         self.db.add(parcel)
-        self.db.commit()
+        self.db.flush()  # gives the parcel its id, without saving yet
+        self.db.add(StatusHistory(parcel_id=parcel.id, **history))
+        self.db.commit()  # saves parcel + history together
         self.db.refresh(parcel)
         return parcel
 
@@ -62,8 +63,26 @@ class ParcelRepository:
         return parcel
 
     def delete(self, parcel: Parcel) -> None:
+        self.db.execute(delete(StatusHistory).where(StatusHistory.parcel_id == parcel.id))
         self.db.delete(parcel)
         self.db.commit()
 
     def rollback(self) -> None:
         self.db.rollback()
+
+
+    def change_status(self, parcel: Parcel, new_status: str, history: dict) -> Parcel:
+        parcel.status = new_status
+        self.db.add(StatusHistory(parcel_id=parcel.id, **history))
+        self.db.commit()
+        self.db.refresh(parcel)
+        return parcel
+
+    def get_history(self, parcel_id: int) -> list[StatusHistory]:
+        query = (
+            select(StatusHistory)
+            .where(StatusHistory.parcel_id == parcel_id)
+            .order_by(StatusHistory.timestamp, StatusHistory.id)
+        )
+        return list(self.db.scalars(query).all())
+    
